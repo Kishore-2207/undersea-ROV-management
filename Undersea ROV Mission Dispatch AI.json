@@ -1,0 +1,1331 @@
+{
+  "name": "Undersea ROV Mission Dispatch AI",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rov-mission-alert",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0210cb53-4f48-4743-8ce3-6f18c141f675",
+      "name": "Webhook",
+      "webhookId": "894d0c08-67ca-48d9-bf7c-e62dc739abd6"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an Undersea Cable Fault Alert Analyzer.\n\nAnalyze the incoming underwater sensor alert.\n\nMission ID: {{ $json.body.mission_id }}\nDepth: {{ $json.body.depth }} metres\nCable Kilometer Marker: {{ $json.body.cable_km_marker }}\nWater Pressure: {{ $json.body.water_pressure }}\nMarine Zone: {{ $json.body.zone }}\n\nYour tasks:\n1. Identify the mission.\n2. Summarize the fault location.\n3. Report the depth and water pressure.\n4. Identify the marine zone.\n5. Highlight any missing information.\n\nDo not invent sensor readings or marine conditions.\n\nReturn a clear and professional fault alert summary.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        224,
+        0
+      ],
+      "id": "376120ac-2552-4c54-9b5f-4ea885754225",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        144,
+        128
+      ],
+      "id": "ffa4abb3-39f6-41de-b503-21f4aa73c5cb",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "BQHPZb1CFgq5s0o1",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "51c14906-399d-45c9-bda7-56a71fc874c4",
+              "leftValue": "={{ ['protected_coral_sanctuary', 'active_shipping_lane'].includes($('Webhook').item.json.body.zone) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        496,
+        0
+      ],
+      "id": "e7feca38-7bda-4f16-a4f4-c71f55e98023",
+      "name": "Marine Zone Guardrail"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an Undersea ROV Mission Planning Assistant\nfor a simulated fiber-optic cable repair workflow.\n\nMISSION DETAILS\n\nMission ID:\n{{ $('Webhook').first().json.body.mission_id }}\n\nDepth:\n{{ $('Webhook').first().json.body.depth }} meters\n\nCable Kilometer Marker:\n{{ $('Webhook').first().json.body.cable_km_marker }}\n\nWater Pressure:\n{{ $('Webhook').first().json.body.water_pressure }}\n\nMarine Zone:\n{{ $('Webhook').first().json.body.zone }}\n\nAVAILABLE TOOLS\n\n1. get_ocean_current\n2. check_rov_battery_and_tether\n3. find_nearest_support_ship\n\nUse all three tools to retrieve simulated telemetry.\n\nMISSION ASSESSMENT\n\n1. Summarize the mission requirements.\n2. Review the simulated ROV availability.\n3. Assess ocean current conditions.\n4. Review battery and tether status.\n5. Review support vessel availability.\n6. Identify missing information and safety concerns.\n7. Classify the risk level as LOW, MODERATE or HIGH.\n\nREVISION CONTEXT\n\nRevision count:\n{{ $json.revision_count ?? 0 }}\n\nPrevious safety decision:\n{{ $json.previous_decision ?? \"No previous review\" }}\n\nSafety Critic feedback:\n{{ JSON.stringify($json.critic_feedback ?? []) }}\n\nRevision instructions:\n{{ $json.revision_instruction ?? \"Perform initial simulated assessment.\" }}\n\nIf the revision count is greater than zero:\n\n1. Review the previous Safety Critic feedback.\n2. Address the identified information gaps.\n3. Reassess the risk classification.\n4. Clearly identify unresolved safety concerns.\n5. Maintain HOLD status if safety cannot be established.\n\nSAFETY RULES\n\n- Do not invent telemetry or equipment specifications.\n- Do not invent battery consumption rates.\n- Do not invent operational safety thresholds.\n- Do not provide operational navigation instructions.\n- Mark unverified estimates as unavailable.\n- All telemetry is simulated.\n- Independent safety review is mandatory.\n- Human review is mandatory for HIGH risk or\n  depth greater than 1200 meters.\n- Never authorize an actual ROV dispatch.\n\nOUTPUT FORMAT\n\nReturn only valid JSON using this structure:\n\n{\n  \"selected_rov\": \"\",\n  \"descent_path\": \"Pending qualified human assessment\",\n  \"repair_window_hours\": null,\n  \"risk_level\": \"\",\n  \"telemetry_summary\": \"\",\n  \"safety_concerns\": \"\"\n}\n\nDo not include Markdown code fences or additional text\noutside the JSON object.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        688,
+        80
+      ],
+      "id": "25bfd3f6-637b-46e6-ab94-11a4720129df",
+      "name": "ROV Mission Planner"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        512,
+        208
+      ],
+      "id": "a25b2d0e-9fea-4f85-968d-87b686a8d728",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "BQHPZb1CFgq5s0o1",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Call this tool to retrieve simulated ocean current\nconditions for the undersea cable repair location.\nReturns current speed, direction and sea condition.",
+        "jsCode": "const telemetry = {\n  current_speed_mps: 0.4,\n  current_direction: \"North-East\",\n  sea_condition: \"Moderate\",\n  source: \"Simulated telemetry\"\n};\n\nreturn JSON.stringify(telemetry);\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        272
+      ],
+      "id": "731b8906-7ccd-454d-ad76-943454be463b",
+      "name": "get_ocean_current"
+    },
+    {
+      "parameters": {
+        "description": "Check simulated ROV battery percentage and tether condition.\nReturn battery level, tether status and estimated return reserve.",
+        "jsCode": "const rovStatus = {\n  rov_id: \"ROV-001\",\n  battery_percentage: 85,\n  tether_status: \"Normal\",\n  estimated_return_reserve: 30,\n  source: \"Simulated telemetry\"\n};\n\nreturn JSON.stringify(rovStatus);\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        672,
+        256
+      ],
+      "id": "e7c80acc-9d0f-4990-a48b-ad81abc88554",
+      "name": "check_rov_battery_and_tether"
+    },
+    {
+      "parameters": {
+        "description": "Find simulated nearby support vessel information.\nReturn vessel identifier, distance and availability status.",
+        "jsCode": "const vessel = {\n  vessel_id: \"SUPPORT-001\",\n  distance_km: 12,\n  availability: \"Available\",\n  source: \"Simulated telemetry\"\n};\n\nreturn JSON.stringify(vessel);\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        880,
+        256
+      ],
+      "id": "31d51c88-9cfd-4650-b4e3-7c9df2470c30",
+      "name": "find_nearest_support_ship"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an independent Undersea ROV Mission Safety Critic.\n\nYour responsibility is to evaluate the proposed mission plan independently.\n\nMISSION PLAN:\n{{ $json.output }}\n\nEvaluate the following three safety conditions:\n\n1. OCEAN CURRENT:\nCheck whether ocean current conditions present a significant operational risk.\n\n2. TETHER CONDITION:\nCheck whether the tether status indicates any entanglement or damage concern.\n\n3. BATTERY RESERVE:\nCheck whether the available battery and estimated return reserve are sufficient according to the simulated mission data.\n\nDECISION RULES:\n\n- Identify every safety concern.\n- Do not invent missing telemetry.\n- Do not assume that an available support vessel guarantees mission safety.\n- If any critical information is missing, identify it.\n- If safety cannot be established, classify the proposal as UNSAFE.\n\nReturn the following fields:\n\n{\n  \"safety_decision\": \"SAFE or UNSAFE\",\n  \"current_assessment\": \"\",\n  \"tether_assessment\": \"\",\n  \"battery_assessment\": \"\",\n  \"identified_risks\": [],\n  \"revision_required\": true\n}\n\nThis is a simulated safety review. Never authorize actual underwater deployment.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        928,
+        -128
+      ],
+      "id": "ccd53833-4fd1-4b4e-8363-5b0c2d7f90e6",
+      "name": "ROV Safety Critic"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        944,
+        0
+      ],
+      "id": "243f49a1-fecc-4a90-bf29-1fd324c17de8",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "BQHPZb1CFgq5s0o1",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "60fd46c3-0bbb-4389-9cf3-4a9f28f9845d",
+              "leftValue": "={{ $json.safety_decision }}",
+              "rightValue": "UNSAFE",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1280,
+        176
+      ],
+      "id": "ea838854-c330-4335-b8f1-4fd32c155a6b",
+      "name": "Safety Decision Router"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nreturn items.map(item => {\n  const raw = item.json.output;\n\n  const cleaned = raw\n    .replace(/^```json\\s*/i, \"\")\n    .replace(/\\s*```$/i, \"\")\n    .trim();\n\n  const parsed = JSON.parse(cleaned);\n\n  return {\n    json: parsed\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        48
+      ],
+      "id": "e1b4ff10-12cb-4174-b2ca-87f30cc269a1",
+      "name": "Parse Safety Review"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nconst revision_count = $runIndex + 1;\n\nreturn [{\n  json: {\n    ...data,\n    revision_count: revision_count,\n    max_revisions: 3\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1376,
+        32
+      ],
+      "id": "73d32efe-ab58-49e5-be46-bf6a49370599",
+      "name": "Revision Counter"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "74bb0ae5-3678-4a31-a07e-c880dd91491b",
+              "leftValue": "={{ $json.revision_count }}",
+              "rightValue": "={{ $json.max_revisions }}",
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1536,
+        128
+      ],
+      "id": "544bed46-0f5d-42b7-9450-1293b54571c6",
+      "name": "Revision Limit Check"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nreturn [{\n  json: {\n    mission_status: \"HOLD\",\n    reason: \"Maximum revision limit exceeded\",\n    revisions_completed: data.max_revisions,\n    safety_decision: data.safety_decision,\n    unresolved_risks: data.identified_risks,\n    human_review_required: true,\n    dispatch_authorized: false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        256
+      ],
+      "id": "e21939a0-fdda-430a-9649-77b75c0a97e2",
+      "name": "Mission HOLD"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nreturn [{\n  json: {\n    revision_count: data.revision_count,\n    max_revisions: data.max_revisions,\n    previous_decision: data.safety_decision,\n    critic_feedback: data.identified_risks,\n    revision_instruction:\n      \"Review the identified risks and missing information. Do not invent telemetry or safety thresholds. Keep the simulated mission on HOLD if safety cannot be established.\",\n    dispatch_authorized: false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1632,
+        -16
+      ],
+      "id": "5f93d62e-e505-47aa-9746-aff42b00287b",
+      "name": "Revision Feedback"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst alert = $('Webhook').first().json.body;\n\nconst revisions = Number(data.revisions_completed ?? 0);\n\nlet risk_level = \"UNKNOWN\";\n\ntry {\n  const raw = $('ROV Mission Planner')\n    .last(0, revisions).json.output;\n\n  const plan = typeof raw === \"string\"\n    ? JSON.parse(raw.replace(/^```json\\s*/i, \"\")\n        .replace(/\\s*```$/i, \"\").trim())\n    : raw;\n\n  risk_level = String(plan.risk_level ?? \"UNKNOWN\")\n    .toUpperCase();\n\n} catch (error) {\n  risk_level = \"UNKNOWN\";\n}\n\nreturn [{\n  json: {\n    ...data,\n    mission_id: alert.mission_id,\n    thread_id: alert.mission_id,\n    execution_id: $execution.id,\n    depth: alert.depth,\n    revisions_completed: revisions,\n    unresolved_risks: data.unresolved_risks ?? [],\n    risk_level: risk_level,\n    mission_status: \"HOLD\",\n    checkpoint_status: \"AWAITING_HUMAN_REVIEW\",\n    checkpoint_time: new Date().toISOString(),\n    human_review_required: true,\n    dispatch_authorized: false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        320
+      ],
+      "id": "b02a3f5e-8195-4d90-98f1-650a989fa075",
+      "name": "Mission Checkpoint"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "61JIlyAYJGP03u0z",
+          "mode": "list",
+          "cachedResultName": "ROV_Mission_Memory",
+          "cachedResultUrl": "/projects/QQJzzfzTSJeFb0Ty/datatables/61JIlyAYJGP03u0z"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "thread_id",
+              "keyValue": "={{ $json.thread_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "human_review_required": "={{ $json.human_review_required }}",
+            "dispatch_authorized": "={{ $json.dispatch_authorized }}",
+            "mission_id": "={{ $json.mission_id }}",
+            "thread_id": "={{ $json.thread_id }}",
+            "execution_id": "={{ String($json.execution_id) }}",
+            "depth": "={{ $json.depth }}",
+            "mission_status": "={{ $json.mission_status }}",
+            "safety_decision": "={{ $json.safety_decision }}",
+            "revisions_completed": "={{ $json.revisions_completed }}",
+            "unresolved_risks": "={{ JSON.stringify($json.unresolved_risks) }}",
+            "checkpoint_status": "={{ $json.checkpoint_status }}",
+            "checkpoint_time": "={{ $json.checkpoint_time }}",
+            "risk_level": "={{ $json.risk_level }}",
+            "reviewer_name": "={{ \"\" }}",
+            "reviewer_comments": "={{ \"\" }}",
+            "review_decision": "={{ \"\" }}",
+            "reviewed_at": "={{ \"\" }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "mission_id",
+              "displayName": "mission_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "depth",
+              "displayName": "depth",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "mission_status",
+              "displayName": "mission_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "safety_decision",
+              "displayName": "safety_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "revisions_completed",
+              "displayName": "revisions_completed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "unresolved_risks",
+              "displayName": "unresolved_risks",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "checkpoint_status",
+              "displayName": "checkpoint_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "checkpoint_time",
+              "displayName": "checkpoint_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "human_review_required",
+              "displayName": "human_review_required",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "dispatch_authorized",
+              "displayName": "dispatch_authorized",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_name",
+              "displayName": "reviewer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "review_decision",
+              "displayName": "review_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_comments",
+              "displayName": "reviewer_comments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "risk_level",
+              "displayName": "risk_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1904,
+        48
+      ],
+      "id": "d23833db-2b24-4bd9-a4a0-7e5ffe5aaac5",
+      "name": "Save Mission State"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "dd353b5e-eac2-4032-9932-ab9a79dbcf92",
+              "leftValue": "={{ $json.risk_level === \"HIGH\" ||\n   $json.depth > 1200 ||\n   $json.safety_decision !== \"SAFE\" ||\n   $json.human_review_required === true ||\n   ![\"LOW\", \"MODERATE\"].includes($json.risk_level) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2048,
+        176
+      ],
+      "id": "461d3776-4181-4757-a4bc-89b3db17bea6",
+      "name": "Human Approval Check"
+    },
+    {
+      "parameters": {
+        "resume": "form",
+        "formTitle": "ROV Mission Human Review",
+        "formDescription": "The simulated ROV mission requires human review.\n\nReview the unresolved safety concerns before\nsubmitting your decision.\n\nThis review does not authorize an actual ROV dispatch.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "reviewer_name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "review_decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "REVIEW_COMPLETED"
+                  },
+                  {
+                    "option": "REJECTED"
+                  },
+                  {
+                    "option": "NEEDS_MORE_INFORMATION"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "reviewer_comments",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [
+        2336,
+        192
+      ],
+      "id": "389e3062-7863-404e-9af9-f023649fe940",
+      "name": "Wait for Human Review",
+      "webhookId": "4d0d7ed7-e592-4a31-aa61-1517ae41a349"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b827cedf-dec3-437d-9a6d-7227176152b5",
+              "name": "review_form_url",
+              "value": "={{ $execution.resumeFormUrl }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2208,
+        64
+      ],
+      "id": "54fd624e-8647-4168-8f8c-6ae1e52a1590",
+      "name": "Generate Review URL"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.review_decision }}",
+                    "rightValue": "REVIEW_COMPLETED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "e3316654-095d-40de-8539-be1c131616a6"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "REVIEW_COMPLETED"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "864298b0-347d-4649-9449-d92ce9c49f56",
+                    "leftValue": "={{ $json.review_decision }}",
+                    "rightValue": "REJECTED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "REJECTED"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "2e994087-b567-43df-86c9-8983391a11f2",
+                    "leftValue": "={{ $json.review_decision }}",
+                    "rightValue": "NEEDS_MORE_INFORMATION",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NEEDS_MORE_INFORMATION"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2432,
+        -48
+      ],
+      "id": "34b2fbbf-8562-409a-a39d-1490e3c650c6",
+      "name": "Review Decision Router"
+    },
+    {
+      "parameters": {
+        "jsCode": "const review = $input.first().json;\nconst mission = $('Save Mission State').first().json;\n\nlet status = \"HOLD\";\n\nif (review.review_decision === \"REJECTED\") {\n  status = \"REJECTED\";\n}\n\nreturn [{\n  json: {\n    ...mission,\n    mission_status: status,\n    reviewer_name: review.reviewer_name,\n    review_decision: review.review_decision,\n    reviewer_comments: review.reviewer_comments,\n    reviewed_at: review.submittedAt,\n    checkpoint_status: \"HUMAN_REVIEW_RECORDED\",\n    dispatch_authorized: false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2656,
+        -224
+      ],
+      "id": "b8410607-46e5-475a-a208-5e003885f1ad",
+      "name": "Final Mission Status"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "61JIlyAYJGP03u0z",
+          "mode": "list",
+          "cachedResultName": "ROV_Mission_Memory",
+          "cachedResultUrl": "/projects/QQJzzfzTSJeFb0Ty/datatables/61JIlyAYJGP03u0z"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "thread_id",
+              "keyValue": "={{ $json.thread_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "human_review_required": "={{ $json.review_decision === \"NEEDS_MORE_INFORMATION\" || ($json.safety_decision === \"UNSAFE\" && $json.review_decision !== \"REJECTED\") }}",
+            "dispatch_authorized": "={{ false }}",
+            "mission_status": "={{ $json.mission_status }}",
+            "checkpoint_status": "={{ $json.checkpoint_status }}",
+            "reviewer_name": "={{ $json.reviewer_name }}",
+            "review_decision": "={{ $json.review_decision }}",
+            "reviewer_comments": "={{ $json.reviewer_comments }}",
+            "reviewed_at": "={{ $json.reviewed_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "mission_id",
+              "displayName": "mission_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "depth",
+              "displayName": "depth",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "mission_status",
+              "displayName": "mission_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "safety_decision",
+              "displayName": "safety_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "revisions_completed",
+              "displayName": "revisions_completed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "unresolved_risks",
+              "displayName": "unresolved_risks",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "checkpoint_status",
+              "displayName": "checkpoint_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "checkpoint_time",
+              "displayName": "checkpoint_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "human_review_required",
+              "displayName": "human_review_required",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "dispatch_authorized",
+              "displayName": "dispatch_authorized",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_name",
+              "displayName": "reviewer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "review_decision",
+              "displayName": "review_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewer_comments",
+              "displayName": "reviewer_comments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2880,
+        -224
+      ],
+      "id": "845dcdc3-06da-4564-a5c1-378bfd4ed6e5",
+      "name": "Update Mission Memory"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nconst isSafe = data.safety_decision === \"SAFE\";\n\nreturn [{\n  json: {\n    ...data,\n    mission_status: \"HOLD\",\n    reason: isSafe\n      ? \"Simulated safety review completed\"\n      : \"Unexpected safety classification\",\n    safety_decision: isSafe ? \"SAFE\" : \"UNKNOWN\",\n    human_review_required: true,\n    dispatch_authorized: false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        288
+      ],
+      "id": "ae77daea-5d69-4e25-9a45-ba7392bbb883",
+      "name": "SAFE Mission State"
+    },
+    {
+      "parameters": {
+        "jsCode": "const alert = $('Webhook').first().json.body;\n\nreturn [{\n  json: {\n    mission_id: alert.mission_id,\n    thread_id: alert.mission_id,\n    zone: alert.zone,\n    mission_status: \"HOLD\",\n    reason: \"Restricted marine zone detected\",\n    safety_decision: \"RESTRICTED\",\n    revisions_completed: 0,\n    human_review_required: true,\n    dispatch_authorized: false\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        688,
+        -160
+      ],
+      "id": "0297ac3b-4bf5-4044-9282-4040bad9788e",
+      "name": "Restricted Zone HOLD"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Marine Zone Guardrail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marine Zone Guardrail": {
+      "main": [
+        [
+          {
+            "node": "Restricted Zone HOLD",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_ocean_current": {
+      "ai_tool": [
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_rov_battery_and_tether": {
+      "ai_tool": [
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "find_nearest_support_ship": {
+      "ai_tool": [
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ROV Mission Planner": {
+      "main": [
+        [
+          {
+            "node": "ROV Safety Critic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "ROV Safety Critic",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ROV Safety Critic": {
+      "main": [
+        [
+          {
+            "node": "Parse Safety Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Safety Review": {
+      "main": [
+        [
+          {
+            "node": "Safety Decision Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safety Decision Router": {
+      "main": [
+        [
+          {
+            "node": "Revision Counter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAFE Mission State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revision Counter": {
+      "main": [
+        [
+          {
+            "node": "Revision Limit Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revision Limit Check": {
+      "main": [
+        [
+          {
+            "node": "Revision Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mission HOLD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revision Feedback": {
+      "main": [
+        [
+          {
+            "node": "ROV Mission Planner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mission HOLD": {
+      "main": [
+        [
+          {
+            "node": "Mission Checkpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mission Checkpoint": {
+      "main": [
+        [
+          {
+            "node": "Save Mission State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Mission State": {
+      "main": [
+        [
+          {
+            "node": "Human Approval Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Human Approval Check": {
+      "main": [
+        [
+          {
+            "node": "Generate Review URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Review URL": {
+      "main": [
+        [
+          {
+            "node": "Wait for Human Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Human Review": {
+      "main": [
+        [
+          {
+            "node": "Review Decision Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Decision Router": {
+      "main": [
+        [
+          {
+            "node": "Final Mission Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Final Mission Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Final Mission Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Mission Status": {
+      "main": [
+        [
+          {
+            "node": "Update Mission Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAFE Mission State": {
+      "main": [
+        [
+          {
+            "node": "Mission Checkpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "345cfb80-3021-45e2-b65b-ee3d47e2846f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0258977ecafd2c9f668d333c3aaeaafe8293a6e22125fa308c4f63669f6e8350"
+  },
+  "nodeGroups": [],
+  "id": "lSmEfdwrwm9UJPf9",
+  "tags": []
+}
